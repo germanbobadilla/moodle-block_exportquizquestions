@@ -5,7 +5,7 @@ title: Installation
 
 ## Requirements
 
-Moodle 4.0 or later (`$plugin->requires = 2022041900`). Verified on Moodle 4.5 LTS,
+Moodle 4.5 LTS or later (`$plugin->requires = 2024100700`). Verified on Moodle 4.5 LTS,
 5.2, and 5.3 LTS: question categories live in the course context on 4.x and in a
 question bank activity on 5.x, and the block handles both automatically.
 

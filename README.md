@@ -18,7 +18,7 @@ git clone https://github.com/germanbobadilla/moodle-block_exportquizquestions.gi
 Then log in as an admin and visit *Site administration > Notifications*, or run
 `php admin/cli/upgrade.php`.
 
-Requires Moodle 4.0 or later. Verified on Moodle 4.5 LTS, 5.2, and 5.3 LTS.
+Requires Moodle 4.5 LTS or later. Verified on Moodle 4.5 LTS, 5.2, and 5.3 LTS.
 
 ## Support
 

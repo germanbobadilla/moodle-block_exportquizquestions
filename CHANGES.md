@@ -12,6 +12,10 @@ All notable changes to this plugin are documented here.
 * Checked against core's Common Cartridge 1.1 schemas (`backup/cc/schemas11`), and by
   restoring the files with core's own Common Cartridge import on Moodle 4.5 LTS and 5.3,
   in both directions: every imported question kept its type and correct answers.
+* Changed: now requires Moodle 4.5 LTS or later, and declares support for 4.5 to 5.3,
+  the versions it is tested on. Sites on older Moodle versions keep 1.4.0.
+* Added PHPUnit tests for the Common Cartridge export and a GitHub Actions workflow
+  running moodle-plugin-ci on Moodle 4.5, 5.0, 5.2 and 5.3.
 
 ## 1.4.0 - 2026-10-17
 
