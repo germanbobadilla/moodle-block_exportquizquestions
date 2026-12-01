@@ -24,7 +24,6 @@ namespace block_exportquizquestions;
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  * @covers     \block_exportquizquestions\cartridge_exporter
  */
-#[\PHPUnit\Framework\Attributes\CoversClass(cartridge_exporter::class)]
 final class cartridge_exporter_test extends \advanced_testcase {
     /** QTI 1.2 namespace used in assessment files. */
     private const NS_QTI = 'http://www.imsglobal.org/xsd/ims_qtiasiv1p2';
