@@ -50,10 +50,13 @@ final class cartridge_exporter_test extends \advanced_testcase {
         $this->setAdminUser();
 
         $course = $this->getDataGenerator()->create_course();
-        $quiz = $this->getDataGenerator()->create_module('quiz',
-            ['course' => $course->id, 'name' => 'Unit 1 Quiz', 'attempts' => 2, 'timelimit' => 600]);
+        $quiz = $this->getDataGenerator()->create_module(
+            'quiz',
+            ['course' => $course->id, 'name' => 'Unit 1 Quiz', 'attempts' => 2, 'timelimit' => 600]
+        );
         $category = $this->create_category($course);
-        foreach ([
+        foreach (
+            [
             ['multichoice', 'one_of_four'],
             ['multichoice', 'two_of_four'],
             ['truefalse', 'true'],
@@ -61,7 +64,8 @@ final class cartridge_exporter_test extends \advanced_testcase {
             ['numerical', 'pi'],
             ['essay', 'editor'],
             ['match', 'foursubq'],
-        ] as [$qtype, $which]) {
+            ] as [$qtype, $which]
+        ) {
             $this->add_question($quiz, $category, $qtype, $which);
         }
 
@@ -119,14 +123,19 @@ final class cartridge_exporter_test extends \advanced_testcase {
         $q2 = $this->add_question($quiz2, $category, 'multichoice', 'one_of_four');
         $q3 = $this->add_question($quiz2, $category, 'essay', 'editor');
         // In the bank, but in neither quiz.
-        $this->getDataGenerator()->get_plugin_generator('core_question')->create_question('truefalse', 'true',
-            ['category' => $category->id]);
+        $this->getDataGenerator()->get_plugin_generator('core_question')->create_question(
+            'truefalse',
+            'true',
+            ['category' => $category->id]
+        );
 
         $dir = $this->extract((new cartridge_exporter($course, false))->build($this->cms($course)));
 
         $this->assertSame(['q' . $q1->id], $this->item_idents($dir . '/quiz_' . $quiz1->cmid . '/assessment.xml'));
-        $this->assertSame(['q' . $q2->id, 'q' . $q3->id],
-            $this->item_idents($dir . '/quiz_' . $quiz2->cmid . '/assessment.xml'));
+        $this->assertSame(
+            ['q' . $q2->id, 'q' . $q3->id],
+            $this->item_idents($dir . '/quiz_' . $quiz2->cmid . '/assessment.xml')
+        );
     }
 
     /**
@@ -266,7 +275,7 @@ final class cartridge_exporter_test extends \advanced_testcase {
     private function assert_valid(\DOMDocument $doc, string $schema): void {
         $previous = libxml_use_internal_errors(true);
         $valid = $doc->schemaValidate($schema);
-        $errors = array_map(function(\LibXMLError $error) {
+        $errors = array_map(function (\LibXMLError $error) {
             return trim($error->message) . ' (line ' . $error->line . ')';
         }, libxml_get_errors());
         libxml_clear_errors();

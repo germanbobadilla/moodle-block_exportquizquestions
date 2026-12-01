@@ -108,8 +108,10 @@ $preprocessok = $qformat->exportpreprocess();
 $content = $preprocessok ? $qformat->exportprocess(true) : false;
 $straywarnings = ob_get_clean();
 if ($straywarnings !== '') {
-    debugging('block_exportquizquestions: discarded unexpected output during export: ' . $straywarnings,
-        DEBUG_DEVELOPER);
+    debugging(
+        'block_exportquizquestions: discarded unexpected output during export: ' . $straywarnings,
+        DEBUG_DEVELOPER
+    );
 }
 
 if (!$preprocessok || !$content) {

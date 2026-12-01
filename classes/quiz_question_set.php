@@ -227,8 +227,10 @@ final class quiz_question_set {
         global $DB;
 
         if ($ref->version !== null) {
-            $version = $DB->get_record('question_versions',
-                ['questionbankentryid' => $entryid, 'version' => $ref->version]);
+            $version = $DB->get_record(
+                'question_versions',
+                ['questionbankentryid' => $entryid, 'version' => $ref->version]
+            );
             return $version ?: null;
         }
         $versions = $DB->get_records('question_versions', ['questionbankentryid' => $entryid], 'version DESC');
@@ -280,7 +282,10 @@ final class quiz_question_set {
         $coursecontext = \context_course::instance($course->id);
         $parentcategory ??= self::find_or_create_course_quizzes_category($course);
         $subcategory = self::find_or_create_subcategory(
-            $cm->name, (int) $parentcategory->contextid, (int) $parentcategory->id);
+            $cm->name,
+            (int) $parentcategory->contextid,
+            (int) $parentcategory->id
+        );
         self::empty_subcategory($subcategory);
 
         // Core's qformat_default::exportprocess() silently skips any question whose status is
@@ -510,8 +515,10 @@ final class quiz_question_set {
         global $DB;
 
         $name = shorten_text($name, 250, true);
-        $existing = $DB->get_record('question_categories',
-            ['contextid' => $contextid, 'parent' => $parentid, 'name' => $name]);
+        $existing = $DB->get_record(
+            'question_categories',
+            ['contextid' => $contextid, 'parent' => $parentid, 'name' => $name]
+        );
         if ($existing) {
             return $existing;
         }

@@ -223,7 +223,7 @@ final class cartridge_exporter {
                 break;
             case 'shortanswer':
             case 'numerical':
-                $answers = array_values(array_filter($answers, function($answer) {
+                $answers = array_values(array_filter($answers, function ($answer) {
                     return trim($answer->answer) !== '' && strpos($answer->answer, '*') === false;
                 }));
                 if (!array_filter($answers, [self::class, 'is_fully_correct'])) {
@@ -249,8 +249,13 @@ final class cartridge_exporter {
         $this->field($meta, 'qmd_computerscored', $question->qtype === 'essay' ? 'No' : 'Yes');
 
         $presentation = $this->el($item, 'presentation');
-        $this->mattext($this->el($presentation, 'material'), $this->html($question->questiontext,
-            (int) $question->questiontextformat, $question, 'questiontext', (int) $question->id));
+        $this->mattext($this->el($presentation, 'material'), $this->html(
+            $question->questiontext,
+            (int) $question->questiontextformat,
+            $question,
+            'questiontext',
+            (int) $question->id
+        ));
 
         $resprocessing = $this->el($item, 'resprocessing');
         $outcomes = $this->el($resprocessing, 'outcomes');
@@ -259,8 +264,13 @@ final class cartridge_exporter {
 
         // Feedback texts, keyed by ident, written as itemfeedback after resprocessing.
         $feedback = [];
-        $general = $this->html($question->generalfeedback ?? '', (int) ($question->generalfeedbackformat ?? FORMAT_HTML),
-            $question, 'generalfeedback', (int) $question->id);
+        $general = $this->html(
+            $question->generalfeedback ?? '',
+            (int) ($question->generalfeedbackformat ?? FORMAT_HTML),
+            $question,
+            'generalfeedback',
+            (int) $question->id
+        );
         if (trim(strip_tags($general, '<img>')) !== '') {
             // Core's importer reads every continue="Yes" condition's feedback as general feedback.
             $condition = $this->el($resprocessing, 'respcondition', ['title' => 'General feedback', 'continue' => 'Yes']);
@@ -313,19 +323,30 @@ final class cartridge_exporter {
      * @param bool $single Whether only one choice can be selected.
      * @param array $feedback Feedback texts by ident, added to.
      */
-    private function add_choices(\DOMElement $presentation, \DOMElement $resprocessing, \stdClass $question,
-            array $answers, bool $single, array &$feedback): void {
+    private function add_choices(
+        \DOMElement $presentation,
+        \DOMElement $resprocessing,
+        \stdClass $question,
+        array $answers,
+        bool $single,
+        array &$feedback
+    ): void {
         $responselid = $this->el($presentation, 'response_lid', ['ident' => self::RESPONSE,
             'rcardinality' => $single ? 'Single' : 'Multiple']);
-        $renderchoice = $this->el($responselid, 'render_choice',
-            ['shuffle' => !empty($question->options->shuffleanswers) ? 'Yes' : 'No']);
+        $renderchoice = $this->el(
+            $responselid,
+            'render_choice',
+            ['shuffle' => !empty($question->options->shuffleanswers) ? 'Yes' : 'No']
+        );
         foreach ($answers as $answer) {
             $label = $this->el($renderchoice, 'response_label', ['ident' => 'a' . $answer->id]);
-            $this->mattext($this->el($label, 'material'),
-                $this->html($answer->answer, (int) $answer->answerformat, $question, 'answer', (int) $answer->id));
+            $this->mattext(
+                $this->el($label, 'material'),
+                $this->html($answer->answer, (int) $answer->answerformat, $question, 'answer', (int) $answer->id)
+            );
         }
 
-        $best = max(array_map(function($answer) {
+        $best = max(array_map(function ($answer) {
             return (float) $answer->fraction;
         }, $answers));
 
@@ -338,8 +359,12 @@ final class cartridge_exporter {
                 if ((float) $answer->fraction > 0) {
                     $this->el($and, 'varequal', ['respident' => self::RESPONSE, 'case' => 'Yes'], 'a' . $answer->id);
                 } else {
-                    $this->el($this->el($and, 'not'), 'varequal', ['respident' => self::RESPONSE, 'case' => 'Yes'],
-                        'a' . $answer->id);
+                    $this->el(
+                        $this->el($and, 'not'),
+                        'varequal',
+                        ['respident' => self::RESPONSE, 'case' => 'Yes'],
+                        'a' . $answer->id
+                    );
                 }
             }
             $this->el($condition, 'setvar', ['varname' => 'SCORE', 'action' => 'Set'], '100');
@@ -347,15 +372,24 @@ final class cartridge_exporter {
 
         foreach ($answers as $answer) {
             $correct = $single && $best > 0 && (float) $answer->fraction >= $best;
-            $text = $this->html($answer->feedback ?? '', (int) ($answer->feedbackformat ?? FORMAT_HTML), $question,
-                'answerfeedback', (int) $answer->id);
+            $text = $this->html(
+                $answer->feedback ?? '',
+                (int) ($answer->feedbackformat ?? FORMAT_HTML),
+                $question,
+                'answerfeedback',
+                (int) $answer->id
+            );
             $hasfeedback = trim(strip_tags($text, '<img>')) !== '';
             if (!$correct && !$hasfeedback) {
                 continue;
             }
             $condition = $this->el($resprocessing, 'respcondition', ['continue' => 'No']);
-            $this->el($this->el($condition, 'conditionvar'), 'varequal', ['respident' => self::RESPONSE],
-                'a' . $answer->id);
+            $this->el(
+                $this->el($condition, 'conditionvar'),
+                'varequal',
+                ['respident' => self::RESPONSE],
+                'a' . $answer->id
+            );
             if ($correct) {
                 $this->el($condition, 'setvar', ['varname' => 'SCORE', 'action' => 'Set'], '100');
             }
@@ -375,8 +409,12 @@ final class cartridge_exporter {
      * @param \stdClass $question The question data.
      * @param array $feedback Feedback texts by ident, added to.
      */
-    private function add_truefalse(\DOMElement $presentation, \DOMElement $resprocessing, \stdClass $question,
-            array &$feedback): void {
+    private function add_truefalse(
+        \DOMElement $presentation,
+        \DOMElement $resprocessing,
+        \stdClass $question,
+        array &$feedback
+    ): void {
         $answers = $question->options->answers;
         $choices = [
             'true' => $answers[$question->options->trueanswer] ?? null,
@@ -395,8 +433,13 @@ final class cartridge_exporter {
                 continue;
             }
             $correct = (float) $answer->fraction > 0;
-            $text = $this->html($answer->feedback ?? '', (int) ($answer->feedbackformat ?? FORMAT_HTML), $question,
-                'answerfeedback', (int) $answer->id);
+            $text = $this->html(
+                $answer->feedback ?? '',
+                (int) ($answer->feedbackformat ?? FORMAT_HTML),
+                $question,
+                'answerfeedback',
+                (int) $answer->id
+            );
             $hasfeedback = trim(strip_tags($text, '<img>')) !== '';
             if (!$correct && !$hasfeedback) {
                 continue;
@@ -426,8 +469,13 @@ final class cartridge_exporter {
      * @param array $answers The question's answers (without wildcards).
      * @param array $feedback Feedback texts by ident, added to.
      */
-    private function add_fib(\DOMElement $presentation, \DOMElement $resprocessing, \stdClass $question,
-            array $answers, array &$feedback): void {
+    private function add_fib(
+        \DOMElement $presentation,
+        \DOMElement $resprocessing,
+        \stdClass $question,
+        array $answers,
+        array &$feedback
+    ): void {
         $responsestr = $this->el($presentation, 'response_str', ['ident' => self::RESPONSE, 'rcardinality' => 'Single']);
         $renderfib = $this->el($responsestr, 'render_fib');
         $this->el($renderfib, 'response_label', ['ident' => 'answer1', 'rshuffle' => 'No']);
@@ -442,8 +490,13 @@ final class cartridge_exporter {
         foreach ($answers as $answer) {
             if (self::is_fully_correct($answer)) {
                 $this->el($conditionvar, 'varequal', ['respident' => self::RESPONSE, 'case' => $case], trim($answer->answer));
-                $text = $this->html($answer->feedback ?? '', (int) ($answer->feedbackformat ?? FORMAT_HTML), $question,
-                    'answerfeedback', (int) $answer->id);
+                $text = $this->html(
+                    $answer->feedback ?? '',
+                    (int) ($answer->feedbackformat ?? FORMAT_HTML),
+                    $question,
+                    'answerfeedback',
+                    (int) $answer->id
+                );
                 if (trim(strip_tags($text, '<img>')) !== '') {
                     $correctfeedback[] = $text;
                 }
@@ -459,14 +512,23 @@ final class cartridge_exporter {
             if (self::is_fully_correct($answer)) {
                 continue;
             }
-            $text = $this->html($answer->feedback ?? '', (int) ($answer->feedbackformat ?? FORMAT_HTML), $question,
-                'answerfeedback', (int) $answer->id);
+            $text = $this->html(
+                $answer->feedback ?? '',
+                (int) ($answer->feedbackformat ?? FORMAT_HTML),
+                $question,
+                'answerfeedback',
+                (int) $answer->id
+            );
             if (trim(strip_tags($text, '<img>')) === '') {
                 continue;
             }
             $condition = $this->el($resprocessing, 'respcondition', ['continue' => 'No']);
-            $this->el($this->el($condition, 'conditionvar'), 'varequal', ['respident' => self::RESPONSE, 'case' => $case],
-                trim($answer->answer));
+            $this->el(
+                $this->el($condition, 'conditionvar'),
+                'varequal',
+                ['respident' => self::RESPONSE, 'case' => $case],
+                trim($answer->answer)
+            );
             $ident = 'a' . $answer->id . '_fb';
             $this->el($condition, 'displayfeedback', ['feedbacktype' => 'Response', 'linkrefid' => $ident]);
             $feedback[$ident] = $text;
@@ -499,9 +561,12 @@ final class cartridge_exporter {
         $manifest->setAttributeNS('http://www.w3.org/2000/xmlns/', 'xmlns:lomimscc', self::NS_LOM);
         $manifest->setAttributeNS('http://www.w3.org/2000/xmlns/', 'xmlns:xsi', self::NS_XSI);
         $manifest->setAttribute('identifier', 'MANIFEST_' . $this->course->id . '_' . time());
-        $manifest->setAttributeNS(self::NS_XSI, 'xsi:schemaLocation',
+        $manifest->setAttributeNS(
+            self::NS_XSI,
+            'xsi:schemaLocation',
             self::NS_CP . ' http://www.imsglobal.org/profile/cc/ccv1p1/ccv1p1_imscp_v1p2_v1p0.xsd ' .
-            self::NS_LOM . ' http://www.imsglobal.org/profile/cc/ccv1p1/LOM/ccv1p1_lommanifest_v1p0.xsd');
+            self::NS_LOM . ' http://www.imsglobal.org/profile/cc/ccv1p1/LOM/ccv1p1_lommanifest_v1p0.xsd'
+        );
         $doc->appendChild($manifest);
 
         $metadata = $this->cp($manifest, 'metadata');
@@ -511,11 +576,17 @@ final class cartridge_exporter {
         $general = $lom->appendChild($doc->createElementNS(self::NS_LOM, 'lomimscc:general'));
         $titlenode = $general->appendChild($doc->createElementNS(self::NS_LOM, 'lomimscc:title'));
         $string = $titlenode->appendChild($doc->createElementNS(self::NS_LOM, 'lomimscc:string'));
-        $string->appendChild($doc->createTextNode(format_string($this->course->fullname, true,
-            ['context' => \context_course::instance($this->course->id)])));
+        $string->appendChild($doc->createTextNode(format_string(
+            $this->course->fullname,
+            true,
+            ['context' => \context_course::instance($this->course->id)]
+        )));
 
-        $organization = $this->cp($this->cp($manifest, 'organizations'), 'organization',
-            ['identifier' => 'ORG_1', 'structure' => 'rooted-hierarchy']);
+        $organization = $this->cp(
+            $this->cp($manifest, 'organizations'),
+            'organization',
+            ['identifier' => 'ORG_1', 'structure' => 'rooted-hierarchy']
+        );
         $rootitem = $this->cp($organization, 'item', ['identifier' => 'ROOT']);
         $sectionitem = $this->cp($rootitem, 'item', ['identifier' => 'SECTION_1']);
         $this->cp($sectionitem, 'title', [], get_string('cartridgesection', 'block_exportquizquestions'));
@@ -580,7 +651,7 @@ final class cartridge_exporter {
         }
         $files = get_file_storage()->get_area_files($contextid, 'question', $filearea, $itemid, 'filepath, filename', false);
         // Longest paths first, so one file's link is never replaced inside a longer one's.
-        usort($files, function(\stored_file $a, \stored_file $b) {
+        usort($files, function (\stored_file $a, \stored_file $b) {
             return strlen($b->get_filepath() . $b->get_filename()) - strlen($a->get_filepath() . $a->get_filename());
         });
         foreach ($files as $file) {
