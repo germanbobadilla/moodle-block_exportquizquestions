@@ -150,6 +150,9 @@ class block_exportquizquestions extends block_base {
             $html .= html_writer::tag('button', get_string('export', 'block_exportquizquestions'),
                 ['type' => 'submit', 'class' => 'btn btn-secondary btn-sm']);
             $html .= html_writer::end_tag('form');
+            $html .= html_writer::div(html_writer::link(
+                new moodle_url('/blocks/exportquizquestions/cartridge.php', ['courseid' => $course->id]),
+                get_string('cartridgelink', 'block_exportquizquestions')), 'small mt-2');
 
             $this->page->requires->js_call_amd('block_exportquizquestions/toggle', 'init',
                 ['block_exportquizquestions_quiz', 'mode']);

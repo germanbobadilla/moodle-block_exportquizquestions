@@ -24,6 +24,15 @@
 
 defined('MOODLE_INTERNAL') || die();
 
+$string['cartridge'] = 'Export quizzes as IMS Common Cartridge';
+$string['cartridgedownload'] = 'Download .imscc';
+$string['cartridgeintro'] = 'Choose the quizzes to include. Each quiz becomes its own assessment in one IMS Common Cartridge 1.1 file, with only that quiz\'s questions. Common Cartridge supports multiple choice, true/false, short answer, numerical (exact answers only) and essay questions; questions of any other type are left out.';
+$string['cartridgelink'] = 'Export as IMS Common Cartridge (.imscc)';
+$string['cartridgequizzes'] = 'Quizzes';
+$string['cartridgesection'] = 'Quizzes';
+$string['errorcartridge'] = 'The Common Cartridge file could not be created.';
+$string['errornocartridgequestions'] = 'None of the chosen quizzes have questions that Common Cartridge supports.';
+$string['errornoquizselected'] = 'Choose at least one quiz.';
 $string['errorformat'] = 'The export format "{$a}" is not available on this site.';
 $string['errorimport'] = 'The quiz questions could not be copied into the subcategory.';
 $string['errornoquestions'] = 'This quiz has no questions to export.';

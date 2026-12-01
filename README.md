@@ -3,7 +3,8 @@
 **Export Quiz Questions** is a Moodle block that exports a quiz's questions — or every
 quiz's questions in a course at once — in any installed question format (Moodle XML,
 GIFT, Aiken, XHTML, and others), preserving question bank structure so a re-import
-recreates it automatically.
+recreates it automatically. It can also export chosen quizzes as one IMS Common Cartridge
+(`.imscc`) file for other learning platforms.
 
 📖 **[Full documentation](https://germanbobadilla.github.io/moodle-block_exportquizquestions/)**
 — installation, usage, and the changelog.

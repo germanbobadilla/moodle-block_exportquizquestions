@@ -2,6 +2,32 @@
 
 All notable changes to this plugin are documented here.
 
+## 1.5.0 - 2026-12-01
+
+* New: export chosen quizzes as one IMS Common Cartridge 1.1 file (`.imscc`). A link on
+  the block opens a page with a checkbox for each quiz. Each quiz becomes its own QTI 1.2
+  assessment holding only that quiz's questions, with images included. Multiple choice,
+  true/false, short answer, numerical and essay questions are converted; other types are
+  left out. Nothing in the question bank is created or changed.
+* Checked against core's Common Cartridge 1.1 schemas (`backup/cc/schemas11`), and by
+  restoring the files with core's own Common Cartridge import on Moodle 4.5 LTS and 5.3,
+  in both directions: every imported question kept its type and correct answers.
+
+## 1.4.0 - 2026-10-17
+
+* Marked the plugin `MATURITY_STABLE`, up from `MATURITY_ALPHA`. The version used for
+  the initial directory submission predates most of what's in this changelog; since
+  then it's been tested across three Moodle versions and verified against real
+  production data multiple times, with real bugs found and fixed through that testing.
+  From this version on, any change needs to be resubmitted to the Moodle Plugins
+  directory as a new version, not just pushed to GitHub.
+
+## 1.3.2 - 2026-10-16
+
+* Added a plugin icon (`pix/icon.svg`): a quiz document with a question-row pattern
+  and an export arrow badge. Verified it resolves correctly through Moodle's own icon
+  pipeline (`image_url()` / `theme/image.php`) on both Moodle 4.5 LTS and 5.3.
+
 ## 1.3.1 - 2026-10-15
 
 * Fixed: a quiz name containing a `/` (e.g. "Exam #1 - ... Ankle & Tib/Fib") broke the

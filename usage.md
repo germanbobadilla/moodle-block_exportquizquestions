@@ -13,6 +13,34 @@ format, then select **Export**.
   all together in one file. A quiz with nothing to export is skipped rather than
   aborting the whole run.
 
+## IMS Common Cartridge (.imscc)
+
+Select **Export as IMS Common Cartridge (.imscc)** under the block's form. On the page
+that opens, tick the quizzes to include and select **Download .imscc**. The file is an
+IMS Common Cartridge 1.1 package that other learning platforms can import, including
+Moodle itself (**Restore** a course from the file).
+
+- Each quiz becomes its own assessment, with only the questions that quiz uses.
+- Nothing in the question bank is created or changed. This export does not use the
+  "[shortname] | Quizzes" subcategories.
+- Images in question text and feedback are included in the file.
+- The **Random question slots** option works the same as for the other formats.
+
+Common Cartridge defines only a few question types, so questions are converted like this:
+
+| Moodle question type | In the cartridge |
+| --- | --- |
+| Multiple choice, one answer | Multiple choice |
+| Multiple choice, several answers | Multiple response |
+| True/False | True/false |
+| Short answer, Numerical | Fill in the blank: fully correct answers only, matched exactly |
+| Essay | Essay |
+
+Questions of any other type (matching, drag and drop, select missing words, cloze,
+calculated, description, ...) are left out, and so is a quiz that has none of the types above.
+Common Cartridge scores choices all or nothing, so partial credit is not kept, and
+short answer wildcards (`*`) and numerical tolerances are dropped.
+
 ## Question bank structure
 
 Every course gets one `[shortname] | Quizzes` category in the question bank (it holds
