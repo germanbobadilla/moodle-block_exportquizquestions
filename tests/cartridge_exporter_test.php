@@ -22,6 +22,7 @@ namespace block_exportquizquestions;
  * @package    block_exportquizquestions
  * @copyright  2026 German Bobadilla, MA
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ * @covers     \block_exportquizquestions\cartridge_exporter
  */
 #[\PHPUnit\Framework\Attributes\CoversClass(cartridge_exporter::class)]
 final class cartridge_exporter_test extends \advanced_testcase {
