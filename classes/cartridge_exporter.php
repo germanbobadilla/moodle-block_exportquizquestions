@@ -147,7 +147,9 @@ final class cartridge_exporter {
     private function build_assessment(\cm_info $cm): ?array {
         global $DB;
 
-        $quiz = $DB->get_record('quiz', ['id' => $cm->instance], 'id, attempts, timelimit', MUST_EXIST);
+        $quiz = $DB->get_record('quiz', ['id' => $cm->instance], 'id, attempts, timelimit, grade', MUST_EXIST);
+        $marks = $this->slot_marks($cm);
+        $shuffle = $DB->record_exists('quiz_sections', ['quizid' => $quiz->id, 'shufflequestions' => 1]);
         $analysis = quiz_question_set::analyse($cm, $this->expandrandom);
         $this->currentdeps = [];
 
@@ -180,7 +182,22 @@ final class cartridge_exporter {
         $count = 0;
         foreach (array_keys($analysis['questionids']) as $questionid) {
             $question = \question_bank::load_question_data($questionid);
-            if ($this->add_item($section, $question)) {
+            // Marks belong to the quiz, not the question. Questions from a random slot keep their own.
+            $mark = $marks[(int) $question->questionbankentryid] ?? (float) $question->defaultmark;
+            $question->questiontext = choice_settings::add_marks_to(
+                $this->html(
+                    $question->questiontext,
+                    (int) $question->questiontextformat,
+                    $question,
+                    'questiontext',
+                    (int) $question->id
+                ),
+                $mark,
+                (float) $quiz->grade,
+                $shuffle
+            );
+            $question->questiontextformat = FORMAT_HTML;
+            if ($this->add_item($section, $question, $mark)) {
                 $count++;
             } else {
                 $this->skipped[$question->qtype] = ($this->skipped[$question->qtype] ?? 0) + 1;
@@ -201,13 +218,33 @@ final class cartridge_exporter {
     }
 
     /**
+     * The marks each question chosen by hand has in a quiz.
+     *
+     * @param \cm_info $cm The quiz.
+     * @return float[] Question bank entry id => marks.
+     */
+    private function slot_marks(\cm_info $cm): array {
+        global $DB;
+        return array_map('floatval', $DB->get_records_sql_menu(
+            "SELECT qr.questionbankentryid, s.maxmark
+               FROM {quiz_slots} s
+               JOIN {question_references} qr ON qr.itemid = s.id
+                    AND qr.component = 'mod_quiz' AND qr.questionarea = 'slot'
+              WHERE s.quizid = ?",
+            [$cm->instance]
+        ));
+    }
+
+    /**
      * Add one question to an assessment section, if Common Cartridge supports its type.
      *
      * @param \DOMElement $section The assessment's section.
-     * @param \stdClass $question Question data from question_bank::load_question_data().
+     * @param \stdClass $question Question data from question_bank::load_question_data(), with its
+     *             text already turned into HTML for the package.
+     * @param float $mark The question's marks in the quiz.
      * @return bool Whether the question was added.
      */
-    private function add_item(\DOMElement $section, \stdClass $question): bool {
+    private function add_item(\DOMElement $section, \stdClass $question, float $mark): bool {
         $answers = array_values((array) ($question->options->answers ?? []));
 
         switch ($question->qtype) {
@@ -244,18 +281,17 @@ final class cartridge_exporter {
         $meta = $this->el($this->el($item, 'itemmetadata'), 'qtimetadata');
         $this->field($meta, 'cc_profile', $profile);
         // CC weighting is a whole number from 1 to 99.
-        $this->field($meta, 'cc_weighting', (string) max(1, min(99, (int) round((float) $question->defaultmark))));
+        $this->field($meta, 'cc_weighting', (string) max(1, min(99, (int) round($mark))));
         $this->field($meta, 'qmd_scoringpermitted', 'Yes');
         $this->field($meta, 'qmd_computerscored', $question->qtype === 'essay' ? 'No' : 'Yes');
 
         $presentation = $this->el($item, 'presentation');
-        $this->mattext($this->el($presentation, 'material'), $this->html(
-            $question->questiontext,
-            (int) $question->questiontextformat,
-            $question,
-            'questiontext',
-            (int) $question->id
-        ));
+        $text = $question->questiontext;
+        if ($question->qtype === 'multichoice') {
+            // Applied and removed by this plugin when the cartridge is restored.
+            $text = choice_settings::add_to($text, $question->options);
+        }
+        $this->mattext($this->el($presentation, 'material'), $text);
 
         $resprocessing = $this->el($item, 'resprocessing');
         $outcomes = $this->el($resprocessing, 'outcomes');

@@ -13,13 +13,49 @@ format, then select **Export**.
   all together in one file. A quiz with nothing to export is skipped rather than
   aborting the whole run.
 
+## Exporting chosen quizzes (.mbz or .imscc)
+
+Select **Export chosen quizzes (.mbz or .imscc)** under the block's form. On the page
+that opens, tick the quizzes to include, then choose the kind of file:
+
+- **Download Moodle backup (.mbz)**: to copy the quizzes to another Moodle course or
+  site, with all their settings.
+- **Download .imscc**: to move the quizzes to another learning platform.
+
+## Moodle backup (.mbz)
+
+The file is a regular Moodle backup holding only the chosen quizzes. Restore it from the
+**Restore** page of the course you want the quizzes in (or as a new course).
+
+- Every quiz setting comes back: timing, attempts, grading, review options, layout,
+  password and the rest.
+- Only the questions the quizzes use are included. For a random question, the whole
+  category it draws from is included, so the restored quiz keeps drawing at random.
+  Moodle's own course backup would include the whole question bank instead.
+- The restored course gets its own copy of those questions. On Moodle 5.0 and later they
+  come in their own question bank, named like the original one.
+- No user data: no attempts, grades, groups, logs or blocks.
+- The option needs the **moodle/backup:backupcourse** capability (teachers have it by
+  default). The site's backup defaults must not force user data into every backup.
+- Questions from a question bank in another course are included too. Moodle restores
+  them in its own way: on the same site, if the person restoring can see the original
+  bank, the quizzes keep using the original questions instead of copies.
+
 ## IMS Common Cartridge (.imscc)
 
-Select **Export as IMS Common Cartridge (.imscc)** under the block's form. On the page
-that opens, tick the quizzes to include and select **Download .imscc**. The file is an
-IMS Common Cartridge 1.1 package that other learning platforms can import, including
-Moodle itself (**Restore** a course from the file).
+Select **Download .imscc** on the same page. The file is an IMS Common Cartridge 1.1
+package that other learning platforms can import, including Moodle itself (**Restore** a
+course from the file).
 
+- Common Cartridge has no place for most quiz settings. The time limit and the number of
+  attempts always go in the file. Use the Moodle backup to keep every setting.
+- The marks, the maximum grade, question shuffling and, for multiple choice questions, the
+  numbering of the choices, "Select one:" and choice shuffling are kept too when the file is
+  restored on a Moodle site that has this plugin (1.6.1 or later).
+- **Check the quiz's settings before using it as an exam.** The password, dates, review
+  options and question behaviour are not kept. Moodle's importer sets *How questions behave*
+  to an adaptive mode, where students can check each answer and try again: change it to
+  *Deferred feedback* if they should not.
 - Each quiz becomes its own assessment, with only the questions that quiz uses.
 - Nothing in the question bank is created or changed. This export does not use the
   "[shortname] | Quizzes" subcategories.

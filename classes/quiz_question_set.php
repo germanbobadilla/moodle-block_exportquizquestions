@@ -142,7 +142,7 @@ final class quiz_question_set {
      * @param string|null $filtercondition The raw filtercondition column value.
      * @return array|null The normalised filter, or null if there is nothing usable to decode.
      */
-    private static function normalise_filter(?string $filtercondition): ?array {
+    public static function normalise_filter(?string $filtercondition): ?array {
         if (!$filtercondition) {
             return null;
         }

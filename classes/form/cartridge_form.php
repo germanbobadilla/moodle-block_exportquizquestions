@@ -15,7 +15,7 @@
 // along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
 
 /**
- * Form for choosing the quizzes to export as an IMS Common Cartridge.
+ * Form for choosing the quizzes to export as a Moodle backup or IMS Common Cartridge.
  *
  * @package    block_exportquizquestions
  * @copyright  2026 German Bobadilla, MA
@@ -29,9 +29,10 @@ defined('MOODLE_INTERNAL') || die();
 require_once($CFG->libdir . '/formslib.php');
 
 /**
- * Form for choosing the quizzes to export as an IMS Common Cartridge.
+ * Form for choosing the quizzes to export as a Moodle backup or IMS Common Cartridge.
  *
- * Custom data: 'courseid' (int) and 'quizzes' (cmid => formatted quiz name).
+ * Custom data: 'courseid' (int), 'quizzes' (cmid => formatted quiz name) and 'canbackup'
+ * (bool, whether to offer the Moodle backup download).
  *
  * @package    block_exportquizquestions
  * @copyright  2026 German Bobadilla, MA
@@ -64,7 +65,15 @@ class cartridge_form extends \moodleform {
         $mform->setType('randommode', PARAM_ALPHA);
         $mform->addHelpButton('optionsheader', 'randommode', 'block_exportquizquestions');
 
-        $this->add_action_buttons(true, get_string('cartridgedownload', 'block_exportquizquestions'));
+        // The Moodle backup comes first: it is the one to use when the quizzes stay in Moodle.
+        $buttons = [];
+        if (!empty($this->_customdata['canbackup'])) {
+            $buttons[] = $mform->createElement('submit', 'submitbackup', get_string('backupdownload', 'block_exportquizquestions'));
+        }
+        $buttons[] = $mform->createElement('submit', 'submitbutton', get_string('cartridgedownload', 'block_exportquizquestions'));
+        $buttons[] = $mform->createElement('cancel');
+        $mform->addGroup($buttons, 'buttonar', '', [' '], false);
+        $mform->closeHeaderBefore('buttonar');
     }
 
     /**

@@ -2,6 +2,38 @@
 
 All notable changes to this plugin are documented here.
 
+## 1.6.1 - 2026-12-29
+
+* Fixed: multiple choice questions exported to `.imscc` came back into Moodle with their
+  choices numbered "a., b., c.", "Select one:" shown and shuffling off, whatever the
+  original had. The file now carries these three settings, and the plugin applies them when
+  the file is restored.
+* Fixed: Moodle's importer gives every quiz from an `.imscc` file a total of 4 marks, 1 mark
+  per question, a maximum grade of 10 and no shuffling, so 4 correct answers were enough for
+  full marks. The marks, the maximum grade and question shuffling are now carried and applied
+  in the same way, and the total is what the questions add up to.
+* The site that restores the file needs this version too; elsewhere the questions import as
+  before. Files exported with earlier versions don't have the settings: export them again.
+* The README and the usage page say what each kind of file keeps, and what to check before
+  using a quiz from an `.imscc` file as an exam.
+
+## 1.6.0 - 2026-12-22
+
+* New: export chosen quizzes as one Moodle backup (`.mbz`). The export page now has a
+  **Download Moodle backup (.mbz)** button next to **Download .imscc**. Restoring the file
+  brings the quizzes back with all their settings, which Common Cartridge cannot carry,
+  and with only the questions they use: random questions bring the whole category they
+  draw from. Moodle's own backup would include the course's whole question bank on
+  Moodle 4.5. No user data is included.
+* The backup is made with core's backup code and then trimmed: unused questions, empty
+  categories and their files are removed. On Moodle 5.0 and later, the question bank
+  activities the quizzes use go into the backup and are restored before the quizzes, so
+  random questions point at the restored bank.
+* Tested by restoring into new courses on Moodle 4.5 LTS and 5.3: settings identical,
+  30 of 1,651 and 42 of 379 questions copied, every slot pointing inside the new course.
+* The export page is now called "Export quizzes", and the block's link
+  "Export chosen quizzes (.mbz or .imscc)".
+
 ## 1.5.0 - 2026-12-01
 
 * New: export chosen quizzes as one IMS Common Cartridge 1.1 file (`.imscc`). A link on

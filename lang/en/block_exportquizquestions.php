@@ -24,12 +24,15 @@
 
 defined('MOODLE_INTERNAL') || die();
 
-$string['cartridge'] = 'Export quizzes as IMS Common Cartridge';
+$string['backupdownload'] = 'Download Moodle backup (.mbz)';
+$string['cartridge'] = 'Export quizzes';
 $string['cartridgedownload'] = 'Download .imscc';
-$string['cartridgeintro'] = 'Choose the quizzes to include. Each quiz becomes its own assessment in one IMS Common Cartridge 1.1 file, with only that quiz\'s questions. Common Cartridge supports multiple choice, true/false, short answer, numerical (exact answers only) and essay questions; questions of any other type are left out.';
-$string['cartridgelink'] = 'Export as IMS Common Cartridge (.imscc)';
+$string['cartridgeintro'] = '<p>Choose the quizzes to include, then the kind of file.</p><p><strong>Moodle backup (.mbz)</strong>: for Moodle. Restoring it brings back the quizzes with all their settings and only the questions they use. For random questions, the whole category each one draws from is included, so the restored quiz keeps drawing at random. Restore it from the Restore page of the course you want the quizzes in.</p><p><strong>IMS Common Cartridge (.imscc)</strong>: for other learning platforms. Each quiz becomes its own assessment with only its questions. Only the time limit and number of attempts are kept from the quiz settings. Marks, the maximum grade, shuffling, choice numbering and "Select one:" are also kept when the file is restored on a Moodle site with this plugin. Multiple choice, true/false, short answer, numerical (exact answers only) and essay questions are converted; questions of any other type are left out.</p>';
+$string['cartridgelink'] = 'Export chosen quizzes (.mbz or .imscc)';
 $string['cartridgequizzes'] = 'Quizzes';
 $string['cartridgesection'] = 'Quizzes';
+$string['errorbackup'] = 'The Moodle backup could not be created.';
+$string['errorbackupusers'] = 'This site\'s backup settings always include user data, so the quizzes cannot be backed up without student attempts. Ask an administrator to unlock "Include enrolled users" in the general backup defaults.';
 $string['errorcartridge'] = 'The Common Cartridge file could not be created.';
 $string['errorformat'] = 'The export format "{$a}" is not available on this site.';
 $string['errorimport'] = 'The quiz questions could not be copied into the subcategory.';
@@ -51,7 +54,7 @@ $string['privacy:metadata'] = 'The Export Quiz Questions block stores no persona
 $string['quizzes'] = 'Quiz';
 $string['randommode'] = 'Random question slots';
 $string['randommode_full'] = 'All questions from their source categories';
-$string['randommode_help'] = '"All questions from their source categories" can be very large if a quiz draws from a big shared pool.';
+$string['randommode_help'] = 'For the .imscc file and the block\'s own export. "All questions from their source categories" can be very large if a quiz draws from a big shared pool. A Moodle backup (.mbz) always includes the whole source category, so the restored quiz can keep drawing at random.';
 $string['randommode_sample'] = 'Only as many questions as the quiz uses';
 $string['randomwarning'] = '{$a} random question slots were found; every question in their source categories was included.';
 $string['subcategoryhelp'] = 'Exporting rebuilds the subcategory first, so it always matches the quiz\'s current questions.';

@@ -15,7 +15,7 @@
 // along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
 
 /**
- * Exports the chosen quizzes of a course as one IMS Common Cartridge (.imscc).
+ * Exports the chosen quizzes of a course as one Moodle backup (.mbz) or IMS Common Cartridge (.imscc).
  *
  * @package    block_exportquizquestions
  * @copyright  2026 German Bobadilla, MA
@@ -47,7 +47,11 @@ foreach (get_fast_modinfo($course)->get_instances_of('quiz') as $cm) {
     }
 }
 
-$form = new \block_exportquizquestions\form\cartridge_form($url, ['courseid' => $course->id, 'quizzes' => $quizzes]);
+$canbackup = has_capability('moodle/backup:backupcourse', $coursecontext);
+$form = new \block_exportquizquestions\form\cartridge_form(
+    $url,
+    ['courseid' => $course->id, 'quizzes' => $quizzes, 'canbackup' => $canbackup]
+);
 
 if ($form->is_cancelled()) {
     redirect($courseurl);
@@ -57,6 +61,18 @@ if ($data = $form->get_data()) {
     // Keep the course's own quiz order, whatever order the checkboxes were submitted in.
     $chosen = array_filter((array) $data->quiz);
     $selected = array_values(array_intersect_key($cms, $chosen));
+
+    if (!empty($data->submitbackup)) {
+        require_capability('moodle/backup:backupcourse', $coursecontext);
+        $exporter = new \block_exportquizquestions\backup_exporter($course);
+        try {
+            $path = $exporter->build($selected);
+        } catch (moodle_exception $e) {
+            redirect($url, $e->getMessage(), null, \core\output\notification::NOTIFY_ERROR);
+        }
+        $filename = clean_filename($course->shortname . ' - Quizzes') . '.mbz';
+        send_file($path, $filename, 0, 0, false, true, 'application/vnd.moodle.backup');
+    }
 
     $exporter = new \block_exportquizquestions\cartridge_exporter($course, $data->randommode === 'full');
     try {

@@ -23,6 +23,8 @@ namespace block_exportquizquestions;
  * @copyright  2026 German Bobadilla, MA
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  * @covers     \block_exportquizquestions\cartridge_exporter
+ * @covers     \block_exportquizquestions\choice_settings
+ * @covers     \block_exportquizquestions\observer
  */
 final class cartridge_exporter_test extends \advanced_testcase {
     /** QTI 1.2 namespace used in assessment files. */
@@ -55,8 +57,7 @@ final class cartridge_exporter_test extends \advanced_testcase {
             ['course' => $course->id, 'name' => 'Unit 1 Quiz', 'attempts' => 2, 'timelimit' => 600]
         );
         $category = $this->create_category($course);
-        foreach (
-            [
+        foreach ([
             ['multichoice', 'one_of_four'],
             ['multichoice', 'two_of_four'],
             ['truefalse', 'true'],
@@ -64,8 +65,7 @@ final class cartridge_exporter_test extends \advanced_testcase {
             ['numerical', 'pi'],
             ['essay', 'editor'],
             ['match', 'foursubq'],
-            ] as [$qtype, $which]
-        ) {
+            ] as [$qtype, $which]) {
             $this->add_question($quiz, $category, $qtype, $which);
         }
 
@@ -162,6 +162,104 @@ final class cartridge_exporter_test extends \advanced_testcase {
         $dir = $this->extract((new cartridge_exporter($course, false))->build($this->cms($course)));
         $this->assertFileDoesNotExist($dir . '/quiz_' . $matching->cmid . '/assessment.xml');
         $this->assertFileExists($dir . '/quiz_' . $other->cmid . '/assessment.xml');
+    }
+
+    /**
+     * A cartridge restored with core's own importer brings back how the choices are shown.
+     */
+    public function test_restored_questions_keep_choice_settings(): void {
+        global $CFG, $DB;
+        require_once($CFG->dirroot . '/backup/util/includes/restore_includes.php');
+        require_once($CFG->libdir . '/gradelib.php');
+        $this->resetAfterTest();
+        $this->setAdminUser();
+
+        $course = $this->getDataGenerator()->create_course();
+        $quiz = $this->getDataGenerator()->create_module('quiz', ['course' => $course->id]);
+        $category = $this->create_category($course);
+        $expected = [];
+        foreach ([['none', 0, 0], ['ABCD', 1, 1], ['abc', 0, 1], ['iii', 1, 0]] as $i => [$numbering, $instruction, $shuffle]) {
+            $question = $this->add_question($quiz, $category, 'multichoice', $i % 2 ? 'two_of_four' : 'one_of_four');
+            $DB->set_field('question', 'name', "Question $i", ['id' => $question->id]);
+            $DB->set_field('question', 'questiontext', "<p>What is $i?</p>", ['id' => $question->id]);
+            $options = $DB->get_record('qtype_multichoice_options', ['questionid' => $question->id], '*', MUST_EXIST);
+            $options->answernumbering = $numbering;
+            $options->showstandardinstruction = $instruction;
+            $options->shuffleanswers = $shuffle;
+            $DB->update_record('qtype_multichoice_options', $options);
+            \question_bank::notify_question_edited($question->id);
+            $expected["Question $i"] = "$numbering/$instruction/$shuffle/4";
+        }
+        // Marks set in the quiz, a maximum grade of its own, and shuffled questions.
+        $this->add_question($quiz, $category, 'essay', 'editor');
+        foreach ([1 => 2, 2 => 1, 3 => 0.5, 4 => 1, 5 => 4] as $slot => $mark) {
+            $DB->set_field('quiz_slots', 'maxmark', $mark, ['quizid' => $quiz->id, 'slot' => $slot]);
+        }
+        $DB->set_field('quiz', 'grade', 100, ['id' => $quiz->id]);
+        $DB->set_field('quiz_sections', 'shufflequestions', 1, ['quizid' => $quiz->id]);
+        $path = (new cartridge_exporter($course, false))->build($this->cms($course));
+
+        // Into a course that has a question of its own, which must not change.
+        $target = $this->getDataGenerator()->create_course();
+        $own = $this->getDataGenerator()->get_plugin_generator('core_question')
+            ->create_question('multichoice', 'one_of_four', ['category' => $this->create_category($target)->id]);
+        $before = $DB->get_record('qtype_multichoice_options', ['questionid' => $own->id]);
+
+        $folder = 'block_exportquizquestions_cc';
+        get_file_packer('application/zip')->extract_to_pathname($path, $CFG->tempdir . '/backup/' . $folder);
+        $rc = new \restore_controller(
+            $folder,
+            $target->id,
+            \backup::INTERACTIVE_NO,
+            \backup::MODE_GENERAL,
+            get_admin()->id,
+            \backup::TARGET_EXISTING_ADDING
+        );
+        $this->assertEquals(\backup::STATUS_REQUIRE_CONV, $rc->get_status());
+        // Core's importer reads its templates relative to this folder, where restore.php runs.
+        $cwd = getcwd();
+        chdir($CFG->dirroot . '/backup');
+        $rc->convert();
+        chdir($cwd);
+        // Warnings are fine (the restore page lets the user go on), errors are not.
+        $rc->execute_precheck();
+        $this->assertArrayNotHasKey('errors', $rc->get_precheck_results());
+        $rc->execute_plan();
+        $rc->destroy();
+
+        $questions = $DB->get_records_sql(
+            "SELECT q.id, q.name, q.questiontext, o.answernumbering, o.showstandardinstruction, o.shuffleanswers
+               FROM {quiz} qz
+               JOIN {quiz_slots} s ON s.quizid = qz.id
+               JOIN {question_references} qr ON qr.itemid = s.id AND qr.component = 'mod_quiz' AND qr.questionarea = 'slot'
+               JOIN {question_versions} qv ON qv.questionbankentryid = qr.questionbankentryid
+               JOIN {question} q ON q.id = qv.questionid
+               JOIN {qtype_multichoice_options} o ON o.questionid = q.id
+              WHERE qz.course = ?",
+            [$target->id]
+        );
+        $actual = [];
+        foreach ($questions as $question) {
+            $actual[$question->name] = implode('/', [$question->answernumbering, $question->showstandardinstruction,
+                $question->shuffleanswers, $DB->count_records('question_answers', ['question' => $question->id])]);
+            // The settings' tag is gone and the text is as it was.
+            $this->assertMatchesRegularExpression('~^<p>What is \d\?</p>$~', $question->questiontext);
+        }
+        ksort($actual);
+        $this->assertSame($expected, $actual);
+        $restored = $DB->get_record('quiz', ['course' => $target->id], '*', MUST_EXIST);
+        $this->assertEquals(8.5, $restored->sumgrades);
+        $this->assertEquals(100, $restored->grade);
+        $this->assertEquals([2, 1, 0.5, 1, 4], array_map(
+            'floatval',
+            array_values($DB->get_records_menu('quiz_slots', ['quizid' => $restored->id], 'slot', 'slot, maxmark'))
+        ));
+        $this->assertEquals(1, $DB->get_field('quiz_sections', 'shufflequestions', ['quizid' => $restored->id]));
+        $gradeitem = \grade_item::fetch(['itemmodule' => 'quiz', 'iteminstance' => $restored->id, 'itemnumber' => 0]);
+        $this->assertEquals(100, $gradeitem->grademax);
+        $this->assertFalse($DB->record_exists_select('question', $DB->sql_like('questiontext', '?'),
+            ['%block_exportquizquestions-%']));
+        $this->assertEquals($before, $DB->get_record('qtype_multichoice_options', ['questionid' => $own->id]));
     }
 
     /**
