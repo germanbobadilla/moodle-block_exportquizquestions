@@ -57,7 +57,7 @@ final class cartridge_exporter_test extends \advanced_testcase {
             ['course' => $course->id, 'name' => 'Unit 1 Quiz', 'attempts' => 2, 'timelimit' => 600]
         );
         $category = $this->create_category($course);
-        foreach ([
+        $types = [
             ['multichoice', 'one_of_four'],
             ['multichoice', 'two_of_four'],
             ['truefalse', 'true'],
@@ -65,7 +65,8 @@ final class cartridge_exporter_test extends \advanced_testcase {
             ['numerical', 'pi'],
             ['essay', 'editor'],
             ['match', 'foursubq'],
-            ] as [$qtype, $which]) {
+        ];
+        foreach ($types as [$qtype, $which]) {
             $this->add_question($quiz, $category, $qtype, $which);
         }
 
@@ -257,8 +258,8 @@ final class cartridge_exporter_test extends \advanced_testcase {
         $this->assertEquals(1, $DB->get_field('quiz_sections', 'shufflequestions', ['quizid' => $restored->id]));
         $gradeitem = \grade_item::fetch(['itemmodule' => 'quiz', 'iteminstance' => $restored->id, 'itemnumber' => 0]);
         $this->assertEquals(100, $gradeitem->grademax);
-        $this->assertFalse($DB->record_exists_select('question', $DB->sql_like('questiontext', '?'),
-            ['%block_exportquizquestions-%']));
+        $like = $DB->sql_like('questiontext', '?');
+        $this->assertFalse($DB->record_exists_select('question', $like, ['%block_exportquizquestions-%']));
         $this->assertEquals($before, $DB->get_record('qtype_multichoice_options', ['questionid' => $own->id]));
     }
 
