@@ -32,18 +32,17 @@ The file is a regular Moodle backup holding only the chosen quizzes. Restore it 
 - Only the questions the quizzes use are included. For a random question, the whole
   category it draws from is included, so the restored quiz keeps drawing at random.
   Moodle's own course backup would include the whole question bank instead.
-- The restored course gets its own copy of those questions. On Moodle 5.0 and later each
-  quiz's questions are in that quiz's own question bank, wherever they came from (a shared
-  question bank or the quiz's own); no question bank activity is added to the course. A
-  category two quizzes use is copied into each. On Moodle 4.5 they go to the course bank.
+- The restored course gets its own copy of those questions. Each quiz's questions are in
+  that quiz's own question bank, wherever they came from (a shared question bank, the
+  course bank or the quiz's own); no question bank activity is added to the course. A
+  category two quizzes use is copied into each. This is the same on Moodle 4.5 and 5.x, so a
+  file exported on 4.5 can be restored on 5.x.
 - Quizzes inside subsections come too.
 - No user data: no attempts, grades, groups, logs or blocks.
 - The option needs the **moodle/backup:backupcourse** capability (teachers have it by
   default). The site's backup defaults must not force user data into every backup.
-- Questions from a question bank in another course are included too, and on Moodle 5.0
-  and later they are copied into each quiz's own bank like the rest. On Moodle 4.5, Moodle
-  restores them in its own way: on the same site, if the person restoring can see the
-  original bank, the quizzes keep using the original questions instead of copies.
+- Questions from a question bank in another course are included too, and are copied into
+  each quiz's own bank like the rest.
 
 ## IMS Common Cartridge (.imscc)
 

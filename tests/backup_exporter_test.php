@@ -36,15 +36,6 @@ final class backup_exporter_test extends \advanced_testcase {
     }
 
     /**
-     * Whether quizzes keep their questions in their own bank (Moodle 5.0 and later).
-     *
-     * @return bool
-     */
-    private static function own_banks(): bool {
-        return defined('FEATURE_PUBLISHES_QUESTIONS');
-    }
-
-    /**
      * Add random questions drawing from a category to a quiz.
      *
      * @param \stdClass $quiz
@@ -98,8 +89,8 @@ final class backup_exporter_test extends \advanced_testcase {
     }
 
     /**
-     * Where a restored quiz's questions are: how many slots reach its own bank (5.x) or the course
-     * (4.5), how many reach elsewhere, and how many questions its own bank holds.
+     * Where a restored quiz's questions are: how many slots reach its own bank, how many reach
+     * elsewhere, and how many questions its own bank holds.
      *
      * @param int $courseid The restored course.
      * @param string $name The quiz's name.
@@ -110,9 +101,7 @@ final class backup_exporter_test extends \advanced_testcase {
         $quiz = $DB->get_record('quiz', ['course' => $courseid, 'name' => $name], '*', MUST_EXIST);
         $cm = get_coursemodule_from_instance('quiz', $quiz->id, $courseid, false, MUST_EXIST);
         $quizcontext = \context_module::instance($cm->id);
-        $course = \context_course::instance($courseid);
-        $inside = fn(int $contextid) => self::own_banks() ? $contextid === (int) $quizcontext->id
-            : $contextid === (int) $course->id || strpos(\context::instance_by_id($contextid)->path, $course->path . '/') === 0;
+        $inside = fn(int $contextid) => $contextid === (int) $quizcontext->id;
 
         $contexts = array_merge(
             $DB->get_fieldset_sql(
@@ -241,11 +230,9 @@ final class backup_exporter_test extends \advanced_testcase {
         $this->assertSame(1, $counts['Bank']);
         $this->assertSame(3, $counts['Pool']);
         $this->assertSame(4, array_sum($counts));
-        if (self::own_banks()) {
-            $quizcontextid = (int) \context_module::instance($chosen->cmid)->id;
-            $this->assertSame($quizcontextid, $contexts['Bank']);
-            $this->assertSame($quizcontextid, $contexts['Pool']);
-        }
+        $quizcontextid = (int) \context_module::instance($chosen->cmid)->id;
+        $this->assertSame($quizcontextid, $contexts['Bank']);
+        $this->assertSame($quizcontextid, $contexts['Pool']);
 
         $newcourseid = $this->restore($folder, (int) $course->category);
         $restored = $DB->get_record('quiz', ['course' => $newcourseid], '*', MUST_EXIST);
@@ -257,7 +244,7 @@ final class backup_exporter_test extends \advanced_testcase {
         $this->assertEquals(2, $DB->count_records('quiz_slots', ['quizid' => $restored->id]));
         $this->assertFalse($DB->record_exists('quiz', ['course' => $newcourseid, 'name' => 'Other quiz']));
 
-        $this->assertSame(['inside' => 2, 'outside' => 0, 'own' => self::own_banks() ? 4 : 0],
+        $this->assertSame(['inside' => 2, 'outside' => 0, 'own' => 4],
             $this->placement($newcourseid, 'Chosen quiz'));
         $this->assertSame(4, $this->questions($newcourseid));
         $this->assertSame(0, $this->banks($newcourseid));
@@ -300,11 +287,11 @@ final class backup_exporter_test extends \advanced_testcase {
 
         // Each quiz: 3 questions and 3 in the pool, plus the cloze question's 2 parts.
         foreach (['First quiz', 'Second quiz'] as $name) {
-            $this->assertSame(['inside' => 5, 'outside' => 0, 'own' => self::own_banks() ? 8 : 0],
+            $this->assertSame(['inside' => 5, 'outside' => 0, 'own' => 8],
                 $this->placement($newcourseid, $name), $name);
             $this->assertSame(5, $this->attempt($newcourseid, $name), $name);
         }
-        $this->assertSame(self::own_banks() ? 16 : 8, $this->questions($newcourseid));
+        $this->assertSame(16, $this->questions($newcourseid));
 
         // Every True/False and numerical answer link, and every cloze part, stays inside its copy.
         global $DB;
@@ -378,15 +365,17 @@ final class backup_exporter_test extends \advanced_testcase {
     }
 
     /**
-     * A quiz inside a subsection (Moodle 5.x) is in the backup.
+     * A quiz inside a subsection is in the backup.
      */
     public function test_quiz_in_subsection(): void {
         global $DB;
         if (!\core_component::get_component_directory('mod_subsection')) {
-            $this->markTestSkipped('No subsections before Moodle 5.0.');
+            $this->markTestSkipped('No subsections before Moodle 4.5.');
         }
         $this->resetAfterTest();
         $this->setAdminUser();
+        // Moodle 4.5 has them disabled by default.
+        $DB->set_field('modules', 'visible', 1, ['name' => 'subsection']);
         $course = $this->getDataGenerator()->create_course(['numsections' => 1]);
         $subsection = $this->getDataGenerator()->create_module('subsection', ['course' => $course->id, 'section' => 1]);
         $delegated = $DB->get_field('course_sections', 'section',

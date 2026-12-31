@@ -130,9 +130,8 @@ final class backup_exporter {
         @unlink($source);
 
         $this->trim($tree, $keep);
-        if (defined('FEATURE_PUBLISHES_QUESTIONS')) {
-            $this->into_own_banks($tree, $keep);
-        }
+        // On 4.5 too: a file made there must restore on 5.x without a new question bank.
+        $this->into_own_banks($tree, $keep);
 
         $entries = [];
         foreach (scandir($tree) as $name) {

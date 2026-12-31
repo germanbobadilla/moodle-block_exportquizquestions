@@ -2,6 +2,17 @@
 
 All notable changes to this plugin are documented here.
 
+## 1.6.3 - 2026-12-31
+
+* Changed: the Moodle backup (`.mbz`) made on Moodle 4.5 also puts each quiz's questions in
+  that quiz's own question bank, as on 5.x. A file exported on 4.5 restores on 5.x without
+  adding a question bank to the course (Moodle 5.x turns course-bank questions in an older
+  backup into a new question bank).
+* Tested by exporting four quizzes (230 of the course's 1,651 questions) on Moodle 4.5 and
+  restoring the file on 4.5 and on 5.3: settings and every slot kept, each quiz's questions in
+  its own bank, no question bank added. Quizzes inside subsections are tested on 4.5 too (where
+  an administrator has to enable them).
+
 ## 1.6.2 - 2026-12-30
 
 * Changed: on Moodle 5.0 and later, the Moodle backup (`.mbz`) puts each quiz's questions in
