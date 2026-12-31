@@ -31,12 +31,11 @@ namespace block_exportquizquestions;
  * chosen quizzes and their sections, without user data. Restoring it brings the quizzes back
  * with all their settings.
  *
- * On Moodle 5.0 and later, shared question banks are activities (mod_qbank). A bank in this
- * course that the quizzes take questions from goes into the backup too, so restoring recreates
- * it with the questions in it, and the quizzes' random slots point at the restored bank. Without
- * it, core restores those questions into a default bank but leaves the random slots naming the
- * original bank, which does not exist on another site. Banks in other courses cannot be part of
- * a course backup; for those, core's own restore behaviour applies.
+ * On Moodle 5.0 and later, every quiz's questions go into its own bank, wherever they come from:
+ * a question the quiz uses from a shared question bank (or from another quiz's bank) is copied, in
+ * the file, into a category of the same name in the quiz's own bank, and the quiz is pointed at
+ * the copy. No question bank activity goes into the backup, so restoring never adds one to the
+ * course. A category two quizzes use is copied into each. On Moodle 4.5, the course bank is used.
  *
  * Core's backup does not limit the questions to the ones the quizzes use: Moodle 4.5 includes
  * the whole question bank of every context a quiz takes questions from, and 5.x includes the
@@ -108,7 +107,7 @@ final class backup_exporter {
             $USER->id
         );
         try {
-            $this->configure($bc->get_plan(), $cms, $keep['banks']);
+            $this->configure($bc->get_plan(), $cms);
             $bc->execute_plan();
             $file = $bc->get_results()['backup_destination'] ?? null;
             if (!$file instanceof \stored_file) {
@@ -131,7 +130,9 @@ final class backup_exporter {
         @unlink($source);
 
         $this->trim($tree, $keep);
-        $this->restore_banks_first($tree, $keep['banks']);
+        if (defined('FEATURE_PUBLISHES_QUESTIONS')) {
+            $this->into_own_banks($tree, $keep);
+        }
 
         $entries = [];
         foreach (scandir($tree) as $name) {
@@ -153,16 +154,17 @@ final class backup_exporter {
      * @param \cm_info[] $cms The quizzes.
      * @return array With 'entries' (question bank entry ids the fixed slots use), 'pools' (ids of
      *               the categories random slots draw from) and 'contexts' (the quizzes' context ids),
-     *               each as id => true, and 'banks' (the question bank activities of this course
-     *               they come from, as cm_info).
+     *               each as id => true, and 'quizzes': quiz context id => ['cmid', 'entries'
+     *               (entry id => true), 'pools' (category id => whether subcategories count)].
      */
     private function find_used(array $cms): array {
         global $DB;
 
-        $keep = ['entries' => [], 'pools' => [], 'contexts' => [], 'banks' => []];
+        $keep = ['entries' => [], 'pools' => [], 'contexts' => [], 'quizzes' => []];
         foreach ($cms as $cm) {
             $contextid = (int) \context_module::instance($cm->id)->id;
             $keep['contexts'][$contextid] = true;
+            $quiz = ['cmid' => (int) $cm->id, 'entries' => [], 'pools' => []];
 
             $entryids = $DB->get_fieldset_select(
                 'question_references',
@@ -172,6 +174,7 @@ final class backup_exporter {
             );
             foreach ($entryids as $entryid) {
                 $keep['entries'][(int) $entryid] = true;
+                $quiz['entries'][(int) $entryid] = true;
             }
 
             $filters = $DB->get_fieldset_select(
@@ -187,71 +190,27 @@ final class backup_exporter {
                     continue;
                 }
                 $keep['pools'][$categoryid] = true;
-                if (!empty($filter['category']['filteroptions']['includesubcategories'])) {
+                $subcategories = !empty($filter['category']['filteroptions']['includesubcategories']);
+                $quiz['pools'][$categoryid] = ($quiz['pools'][$categoryid] ?? false) || $subcategories;
+                if ($subcategories) {
                     foreach (question_categorylist($categoryid) as $subcategoryid) {
                         $keep['pools'][(int) $subcategoryid] = true;
                     }
                 }
             }
+            $keep['quizzes'][$contextid] = $quiz;
         }
-        $keep['banks'] = $this->find_banks($keep);
         return $keep;
     }
 
     /**
-     * Find the question bank activities of this course that the used questions are in.
-     *
-     * @param array $keep As built by find_used().
-     * @return \cm_info[] The bank activities, by course module id.
-     */
-    private function find_banks(array $keep): array {
-        global $DB;
-
-        if (!defined('FEATURE_PUBLISHES_QUESTIONS')) {
-            // Before Moodle 5.0, shared questions live in the course's own question bank.
-            return [];
-        }
-        $categoryids = array_keys($keep['pools']);
-        if ($keep['entries']) {
-            [$insql, $params] = $DB->get_in_or_equal(array_keys($keep['entries']));
-            $categoryids = array_merge($categoryids, $DB->get_fieldset_select(
-                'question_bank_entries',
-                'DISTINCT questioncategoryid',
-                "id $insql",
-                $params
-            ));
-        }
-        if (!$categoryids) {
-            return [];
-        }
-        [$insql, $params] = $DB->get_in_or_equal(array_unique($categoryids));
-        $contextids = $DB->get_fieldset_select('question_categories', 'DISTINCT contextid', "id $insql", $params);
-
-        $banks = [];
-        $modinfo = get_fast_modinfo($this->course);
-        foreach ($contextids as $contextid) {
-            $context = \context::instance_by_id((int) $contextid, IGNORE_MISSING);
-            if (!$context || $context->contextlevel != CONTEXT_MODULE || isset($keep['contexts'][(int) $contextid])) {
-                continue;
-            }
-            $cms = $modinfo->get_cms();
-            $cm = $cms[$context->instanceid] ?? null;
-            if ($cm && plugin_supports('mod', $cm->modname, FEATURE_PUBLISHES_QUESTIONS, false)) {
-                $banks[$cm->id] = $cm;
-            }
-        }
-        return $banks;
-    }
-
-    /**
-     * Set up the backup: only the chosen quizzes, their question banks and their sections, no user data.
+     * Set up the backup: only the chosen quizzes and their sections, no user data.
      *
      * @param \backup_plan $plan The backup plan.
      * @param \cm_info[] $cms The quizzes to include.
-     * @param \cm_info[] $banks The question bank activities to include.
      * @throws \moodle_exception If the site's backup settings force user data or other activities in.
      */
-    private function configure(\backup_plan $plan, array $cms, array $banks): void {
+    private function configure(\backup_plan $plan, array $cms): void {
         foreach (self::SETTINGS_OFF as $name) {
             self::set($plan, $name, false);
         }
@@ -262,11 +221,20 @@ final class backup_exporter {
             throw new \moodle_exception('errorbackupusers', 'block_exportquizquestions');
         }
 
+        // Each quiz, its section and, for a quiz in a subsection (Moodle 5.x), the subsection
+        // activities holding it and their sections: without them the quiz is left out.
         $cmids = [];
         $sectionids = [];
-        foreach (array_merge($cms, array_values($banks)) as $cm) {
-            $cmids[(int) $cm->id] = true;
-            $sectionids[(int) $cm->section] = true;
+        $modinfo = get_fast_modinfo($this->course);
+        foreach ($cms as $cm) {
+            for ($level = 0; $cm && $level < 10; $level++) {
+                $cmids[(int) $cm->id] = true;
+                $sectionids[(int) $cm->section] = true;
+                $section = $cm->get_section_info();
+                $component = (string) ($section->component ?? '');
+                $cm = strpos($component, 'mod_') === 0
+                    ? ($modinfo->get_instances_of(substr($component, 4))[(int) $section->itemid] ?? null) : null;
+            }
         }
 
         // Activities first: turning a section off afterwards also turns off what is left in it.
@@ -312,58 +280,395 @@ final class backup_exporter {
     }
 
     /**
-     * Make restore create the question bank activities before the quizzes.
+     * Put each quiz's questions in its own bank, in an extracted and trimmed backup.
      *
-     * Restore goes through the sections, and each section's activities, in the order
-     * moodle_backup.xml lists them. When a bank is restored, core points the random slots at it
-     * only for quizzes restored earlier in its own context; a quiz restored before the bank keeps
-     * naming the original bank. So the banks, and their sections, go first in those lists.
+     * Every category a quiz uses outside its own bank is copied into it: with the questions its
+     * fixed slots use, or whole (and with its subcategories, if the slot includes them) for a
+     * random slot. The copy keeps the category's name, sits at the top of the quiz's bank, and
+     * gets new ids, as do its questions, answers and the rest, and its question files. The quiz's
+     * slots are pointed at the copies. Then the categories outside the quizzes' banks are removed.
      *
      * @param string $tree The extracted backup's folder.
-     * @param \cm_info[] $banks The question bank activities in the backup.
+     * @param array $keep As returned by find_used().
      */
-    private function restore_banks_first(string $tree, array $banks): void {
-        if (!$banks) {
+    private function into_own_banks(string $tree, array $keep): void {
+        $questions = self::load($tree . '/questions.xml');
+        if (!$questions) {
             return;
         }
-        $path = $tree . '/moodle_backup.xml';
+        $files = self::load($tree . '/files.xml');
+        $root = $questions->documentElement;
+
+        $categories = [];
+        $entrycategory = [];
+        $questioncontexts = [];
+        $next = 1;
+        foreach ($questions->getElementsByTagName('question_category') as $category) {
+            $id = (int) $category->getAttribute('id');
+            $categories[$id] = $category;
+            $questioncontexts[(int) self::child_text($category, 'contextid')] = true;
+            foreach ($category->getElementsByTagName('question_bank_entry') as $entry) {
+                $entrycategory[(int) $entry->getAttribute('id')] = $id;
+            }
+        }
+        foreach ((new \DOMXPath($questions))->query('//*[@id]') as $element) {
+            $next = max($next, (int) $element->getAttribute('id') + 1);
+        }
+        $nextfile = 1;
+        $filelist = [];
+        if ($files) {
+            foreach ($files->getElementsByTagName('file') as $file) {
+                $filelist[] = $file;
+                $nextfile = max($nextfile, (int) $file->getAttribute('id') + 1);
+            }
+        }
+        $contextof = fn(int $id): int => (int) self::child_text($categories[$id], 'contextid');
+        $parentof = fn(int $id): int => (int) self::child_text($categories[$id], 'parent');
+        // The first quiz to need a category gets it with its ids; later ones get a renumbered copy.
+        $claimed = [];
+
+        foreach ($keep['quizzes'] as $contextid => $quiz) {
+            // The categories it needs from elsewhere: null for whole, or the entries it uses.
+            $need = [];
+            foreach (array_keys($quiz['entries']) as $entryid) {
+                $categoryid = $entrycategory[$entryid] ?? 0;
+                if ($categoryid && $contextof($categoryid) !== $contextid && ($need[$categoryid] ?? []) !== null) {
+                    $need[$categoryid][$entryid] = true;
+                }
+            }
+            foreach ($quiz['pools'] as $poolid => $subcategories) {
+                if (!isset($categories[$poolid]) || $contextof($poolid) === $contextid) {
+                    continue;
+                }
+                $pool = [$poolid];
+                for ($i = 0; $subcategories && $i < count($pool); $i++) {
+                    foreach (array_keys($categories) as $id) {
+                        if ($parentof($id) === $pool[$i]) {
+                            $pool[] = $id;
+                        }
+                    }
+                }
+                foreach ($pool as $id) {
+                    $need[$id] = null;
+                }
+            }
+            if (!$need) {
+                continue;
+            }
+            foreach ($need as $categoryid => $entryids) {
+                if ($entryids !== null) {
+                    $need[$categoryid] = self::with_parts(
+                        iterator_to_array($categories[$categoryid]->getElementsByTagName('question_bank_entry')), $entryids);
+                }
+            }
+
+            $top = $this->top_category($questions, $contextid, $quiz['cmid'], $next);
+            $copies = [];
+            $entries = [];
+            // Parents before their subcategories, so a subcategory goes under its parent's copy.
+            $depth = function (int $id) use ($parentof, $categories): int {
+                $depth = 0;
+                while (($id = $parentof($id)) && isset($categories[$id])) {
+                    $depth++;
+                }
+                return $depth;
+            };
+            $ids = array_keys($need);
+            usort($ids, fn($a, $b) => $depth($a) <=> $depth($b));
+            foreach ($ids as $oldid) {
+                $copy = $categories[$oldid]->cloneNode(true);
+                $renumber = isset($claimed[$oldid]);
+                $claimed[$oldid] = true;
+                if ($need[$oldid] !== null) {
+                    foreach (iterator_to_array($copy->getElementsByTagName('question_bank_entry')) as $entry) {
+                        if (!isset($need[$oldid][(int) $entry->getAttribute('id')])) {
+                            $entry->parentNode->removeChild($entry);
+                        }
+                    }
+                }
+                $newid = $renumber ? $next++ : $oldid;
+                $copy->setAttribute('id', (string) $newid);
+                self::set_child($copy, 'contextid', (string) $contextid);
+                self::set_child($copy, 'contextlevel', (string) CONTEXT_MODULE);
+                self::set_child($copy, 'contextinstanceid', (string) $quiz['cmid']);
+                self::set_child($copy, 'parent', (string) ($copies[$parentof($oldid)] ?? $top));
+                self::set_child($copy, 'stamp', make_unique_id_code());
+
+                // New ids for everything in it, by kind, for the references and files below.
+                $map = ['*' => []];
+                foreach (iterator_to_array((new \DOMXPath($questions))->query('.//*[@id]', $copy)) as $element) {
+                    $old = (int) $element->getAttribute('id');
+                    $new = $renumber ? $next++ : $old;
+                    $element->setAttribute('id', (string) $new);
+                    $map[$element->nodeName][$old] = $new;
+                    $map['*'][$old] ??= $new;
+                }
+                if ($renumber) {
+                    self::relink($copy, $map);
+                }
+                foreach ($copy->getElementsByTagName('question_bank_entry') as $entry) {
+                    self::set_child($entry, 'questioncategoryid', (string) $newid);
+                }
+                foreach ($renumber ? $copy->getElementsByTagName('question') : [] as $question) {
+                    $parent = (int) self::child_text($question, 'parent');
+                    if ($parent && isset($map['question'][$parent])) {
+                        self::set_child($question, 'parent', (string) $map['question'][$parent]);
+                    }
+                }
+                foreach ($renumber ? $copy->getElementsByTagName('sequence') : [] as $sequence) {
+                    $parts = array_map(
+                        fn($id) => (string) ($map['question'][(int) $id] ?? $id),
+                        explode(',', $sequence->textContent)
+                    );
+                    $sequence->textContent = implode(',', $parts);
+                }
+                $root->appendChild($copy);
+                $copies[$oldid] = $newid;
+                $entries += $map['question_bank_entry'] ?? [];
+
+                foreach ($filelist as $file) {
+                    $item = $this->copied_file_item($file, $contextof($oldid), $oldid, $newid, $map);
+                    if ($item !== null) {
+                        $filecopy = $file->cloneNode(true);
+                        $filecopy->setAttribute('id', (string) $nextfile++);
+                        self::set_child($filecopy, 'contextid', (string) $contextid);
+                        self::set_child($filecopy, 'itemid', (string) $item);
+                        $file->parentNode->appendChild($filecopy);
+                    }
+                }
+            }
+            $this->repoint_quiz($tree, $quiz['cmid'], $contextid, $copies, $entries, $top);
+        }
+
+        // What is left outside the quizzes' banks has been copied in: remove it, with its files.
+        $outside = [];
+        foreach ($categories as $id => $category) {
+            if (!isset($keep['contexts'][$contextof($id)])) {
+                $outside[$contextof($id)] = true;
+                $category->parentNode->removeChild($category);
+            }
+        }
+        foreach ($filelist as $file) {
+            $component = self::child_text($file, 'component');
+            if (
+                isset($outside[(int) self::child_text($file, 'contextid')])
+                && ($component === 'question' || strpos($component, 'qtype_') === 0)
+            ) {
+                $file->parentNode->removeChild($file);
+            }
+        }
+        $needed = [];
+        foreach ($questions->getElementsByTagName('question_category') as $category) {
+            $needed[(int) $category->getAttribute('id')] = true;
+            $questioncontexts[(int) self::child_text($category, 'contextid')] = true;
+        }
+        $keptids = [];
+        foreach ((new \DOMXPath($questions))->query('//*[@id]') as $element) {
+            $keptids[(int) $element->getAttribute('id')] = true;
+        }
+        $questions->save($tree . '/questions.xml');
+        if ($files) {
+            $files->save($tree . '/files.xml');
+        }
+        $this->trim_inforefs($tree, $needed);
+        $this->trim_files($tree, $questioncontexts, $keptids);
+    }
+
+    /**
+     * In a renumbered copy, point the values that name other records at their copies: which answer
+     * is true or false (True/False), the answer a numerical or calculated record belongs to, and a
+     * calculated question's dataset definitions.
+     *
+     * @param \DOMElement $copy The copied category.
+     * @param array $map New ids by element name and old id.
+     */
+    private static function relink(\DOMElement $copy, array $map): void {
+        $fields = ['trueanswer' => 'answer', 'falseanswer' => 'answer', 'answer' => 'answer',
+            'datasetdefinition' => 'dataset_definition'];
+        foreach ($fields as $field => $kind) {
+            foreach (iterator_to_array($copy->getElementsByTagName($field)) as $element) {
+                // Only plain values: <answer id="..."> is an answer itself, not a link to one.
+                if ($element->hasAttribute('id') || $element->getElementsByTagName('*')->length) {
+                    continue;
+                }
+                $old = trim($element->textContent);
+                if (ctype_digit($old) && isset($map[$kind][(int) $old])) {
+                    $element->textContent = (string) $map[$kind][(int) $old];
+                }
+            }
+        }
+    }
+
+    /**
+     * Some entries of a category, with the entries of their questions' parts. The parts of a cloze
+     * question are questions of their own, with their own entries, and must come with it.
+     *
+     * @param \DOMElement[] $entries The category's question_bank_entry elements.
+     * @param array $entryids The entries wanted, as id => true.
+     * @return array Those entries and their parts' entries, as id => true.
+     */
+    private static function with_parts(array $entries, array $entryids): array {
+        $questionentry = [];
+        $parents = [];
+        foreach ($entries as $entry) {
+            $entryid = (int) $entry->getAttribute('id');
+            foreach ($entry->getElementsByTagName('question') as $question) {
+                $questionentry[(int) $question->getAttribute('id')] = $entryid;
+                $parent = (int) self::child_text($question, 'parent');
+                if ($parent) {
+                    $parents[$entryid] = $parent;
+                }
+            }
+        }
+        $wanted = array_intersect_key($entryids, array_flip(array_map(fn($e) => (int) $e->getAttribute('id'), $entries)));
+        foreach ($parents as $entryid => $parent) {
+            if (isset($questionentry[$parent], $wanted[$questionentry[$parent]])) {
+                $wanted[$entryid] = true;
+            }
+        }
+        return $wanted;
+    }
+
+    /**
+     * The top category of a quiz's bank in questions.xml, added if the backup has none.
+     *
+     * @param \DOMDocument $questions questions.xml.
+     * @param int $contextid The quiz's context.
+     * @param int $cmid The quiz.
+     * @param int $next The next free id, moved on if a category is added.
+     * @return int The top category's id.
+     */
+    private function top_category(\DOMDocument $questions, int $contextid, int $cmid, int &$next): int {
+        foreach ($questions->getElementsByTagName('question_category') as $category) {
+            if ((int) self::child_text($category, 'contextid') === $contextid && !(int) self::child_text($category, 'parent')) {
+                return (int) $category->getAttribute('id');
+            }
+        }
+        $top = $questions->createElement('question_category');
+        $top->setAttribute('id', (string) $next++);
+        $fields = ['name' => 'top', 'contextid' => $contextid, 'contextlevel' => CONTEXT_MODULE,
+            'contextinstanceid' => $cmid, 'info' => '', 'infoformat' => 0, 'stamp' => make_unique_id_code(),
+            'parent' => 0, 'sortorder' => 0, 'idnumber' => '$@NULL@$'];
+        foreach ($fields as $name => $value) {
+            $top->appendChild($questions->createElement($name))->appendChild($questions->createTextNode((string) $value));
+        }
+        $top->appendChild($questions->createElement('question_bank_entries'));
+        $questions->documentElement->appendChild($top);
+        return (int) $top->getAttribute('id');
+    }
+
+    /**
+     * The item id a question file gets in a copied category, or null if it isn't one of its files.
+     *
+     * @param \DOMElement $file A file in files.xml.
+     * @param int $contextid The original category's context.
+     * @param int $oldid The original category.
+     * @param int $newid The copy.
+     * @param array $map New ids by element name and old id, '*' for any element.
+     * @return int|null
+     */
+    private function copied_file_item(\DOMElement $file, int $contextid, int $oldid, int $newid, array $map): ?int {
+        if ((int) self::child_text($file, 'contextid') !== $contextid) {
+            return null;
+        }
+        $component = self::child_text($file, 'component');
+        $area = self::child_text($file, 'filearea');
+        $item = (int) self::child_text($file, 'itemid');
+        if ($component === 'question') {
+            if ($area === 'categoryinfo') {
+                return $item === $oldid ? $newid : null;
+            }
+            $kind = match ($area) {
+                'questiontext', 'generalfeedback', 'correctfeedback', 'partiallycorrectfeedback',
+                'incorrectfeedback' => 'question',
+                'answer', 'answerfeedback' => 'answer',
+                'hint' => 'question_hint',
+                default => '*',
+            };
+            return $map[$kind][$item] ?? null;
+        }
+        return strpos($component, 'qtype_') === 0 ? ($map['*'][$item] ?? null) : null;
+    }
+
+    /**
+     * Point a quiz's slots at the copies in its own bank, and list the copies among what it uses.
+     *
+     * @param string $tree The extracted backup's folder.
+     * @param int $cmid The quiz.
+     * @param int $contextid The quiz's context.
+     * @param array $copies Original category id => copy's id.
+     * @param array $entries Original question bank entry id => copy's id.
+     * @param int $top The quiz bank's top category.
+     */
+    private function repoint_quiz(string $tree, int $cmid, int $contextid, array $copies, array $entries, int $top): void {
+        $quiz = self::load($tree . '/activities/quiz_' . $cmid . '/quiz.xml');
+        if ($quiz) {
+            foreach ($quiz->getElementsByTagName('question_reference') as $reference) {
+                $entry = (int) self::child_text($reference, 'questionbankentryid');
+                if (isset($entries[$entry])) {
+                    self::set_child($reference, 'questionbankentryid', (string) $entries[$entry]);
+                }
+            }
+            foreach ($quiz->getElementsByTagName('question_set_reference') as $reference) {
+                $filter = json_decode(self::child_text($reference, 'filtercondition'), true);
+                $old = (int) ($filter['filter']['category']['values'][0] ?? 0);
+                if (!isset($copies[$old])) {
+                    continue;
+                }
+                $filter['filter']['category']['values'] = [(string) $copies[$old]];
+                if (isset($filter['cat'])) {
+                    $filter['cat'] = $copies[$old] . ',' . $contextid;
+                }
+                self::set_child($reference, 'filtercondition', json_encode($filter));
+                self::set_child($reference, 'questionscontextid', (string) $contextid);
+            }
+            $quiz->save($tree . '/activities/quiz_' . $cmid . '/quiz.xml');
+        }
+
+        $inforef = self::load($tree . '/activities/quiz_' . $cmid . '/inforef.xml');
+        if ($inforef) {
+            $list = $inforef->getElementsByTagName('question_categoryref')->item(0)
+                ?? $inforef->documentElement->appendChild($inforef->createElement('question_categoryref'));
+            foreach (array_merge([$top], array_values($copies)) as $id) {
+                $category = $list->appendChild($inforef->createElement('question_category'));
+                $category->appendChild($inforef->createElement('id'))->appendChild($inforef->createTextNode((string) $id));
+            }
+            $inforef->save($tree . '/activities/quiz_' . $cmid . '/inforef.xml');
+        }
+    }
+
+    /**
+     * Load an XML file of the backup, or null if it isn't there.
+     *
+     * @param string $path
+     * @return \DOMDocument|null
+     */
+    private static function load(string $path): ?\DOMDocument {
+        if (!is_readable($path)) {
+            return null;
+        }
         $doc = new \DOMDocument();
         $doc->preserveWhiteSpace = true;
         if (!$doc->load($path, LIBXML_PARSEHUGE)) {
             throw new \moodle_exception('errorbackup', 'block_exportquizquestions');
         }
-        $xpath = new \DOMXPath($doc);
+        return $doc;
+    }
 
-        $banksections = [];
-        foreach ($banks as $bank) {
-            $banksections[(int) $bank->section] = true;
-        }
-        $lists = [
-            ['//contents/activities', 'activity', 'moduleid', $banks],
-            ['//contents/sections', 'section', 'sectionid', $banksections],
-        ];
-        foreach ($lists as [$listpath, $itemname, $idname, $first]) {
-            $list = $xpath->query($listpath)->item(0);
-            if (!$list) {
-                continue;
-            }
-            $items = [];
-            foreach ($list->childNodes as $child) {
-                if ($child instanceof \DOMElement && $child->nodeName === $itemname) {
-                    $items[] = $child;
-                }
-            }
-            if (!$items) {
-                continue;
-            }
-            $front = $items[0];
-            foreach ($items as $item) {
-                if (isset($first[(int) self::child_text($item, $idname)]) && $item !== $front) {
-                    $list->insertBefore($item, $front);
-                }
+    /**
+     * Set the text of an element's first direct child with a given name.
+     *
+     * @param \DOMElement $element The element.
+     * @param string $name The child's name.
+     * @param string $value The text.
+     */
+    private static function set_child(\DOMElement $element, string $name, string $value): void {
+        foreach ($element->childNodes as $child) {
+            if ($child instanceof \DOMElement && $child->nodeName === $name) {
+                $child->textContent = $value;
+                return;
             }
         }
-        $doc->save($path);
     }
 
     /**
@@ -402,8 +707,9 @@ final class backup_exporter {
             foreach ($category->getElementsByTagName('question_bank_entry') as $entry) {
                 $entries[] = $entry;
             }
+            $keepids = $pool ? null : self::with_parts($entries, $keep['entries']);
             foreach ($entries as $entry) {
-                if ($pool || isset($keep['entries'][(int) $entry->getAttribute('id')])) {
+                if ($keepids === null || isset($keepids[(int) $entry->getAttribute('id')])) {
                     $kept++;
                 } else {
                     $entry->parentNode->removeChild($entry);

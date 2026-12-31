@@ -2,6 +2,19 @@
 
 All notable changes to this plugin are documented here.
 
+## 1.6.2 - 2026-12-30
+
+* Changed: on Moodle 5.0 and later, the Moodle backup (`.mbz`) puts each quiz's questions in
+  that quiz's own question bank, wherever they come from. Questions from a shared question
+  bank are copied into a category of the same name in the quiz's bank, and no question bank
+  activity goes into the file, so restoring never adds one to the course. A category that two
+  quizzes use is copied into each. Moodle 4.5 still uses the course bank.
+* Fixed: quizzes inside a subsection (Moodle 5.0 and later) were left out of the `.mbz`.
+* Fixed: a cloze question in the `.mbz` lost its parts, which are questions of their own.
+* Tested by restoring into new courses on Moodle 5.3 (a template with 17 quizzes, quizzes
+  sharing random categories, quizzes in subsections) and 4.5, and with tests for copies of
+  True/False, numerical and cloze questions with images.
+
 ## 1.6.1 - 2026-12-29
 
 * Fixed: multiple choice questions exported to `.imscc` came back into Moodle with their

@@ -25,11 +25,11 @@
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'block_exportquizquestions';
-$plugin->version   = 2026122900;
+$plugin->version   = 2026123000;
 $plugin->requires  = 2024100700;
 $plugin->supported = [405, 503];
 // Accepted into the Moodle Plugins directory as of this version. From here on, any
 // change to this plugin needs to be resubmitted there as a new version, not just
 // pushed to GitHub.
 $plugin->maturity  = MATURITY_STABLE;
-$plugin->release   = '1.6.1';
+$plugin->release   = '1.6.2';
