@@ -357,7 +357,9 @@ final class backup_exporter {
             foreach ($need as $categoryid => $entryids) {
                 if ($entryids !== null) {
                     $need[$categoryid] = self::with_parts(
-                        iterator_to_array($categories[$categoryid]->getElementsByTagName('question_bank_entry')), $entryids);
+                        iterator_to_array($categories[$categoryid]->getElementsByTagName('question_bank_entry')),
+                        $entryids
+                    );
                 }
             }
 

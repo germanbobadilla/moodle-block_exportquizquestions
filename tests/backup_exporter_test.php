@@ -80,8 +80,14 @@ final class backup_exporter_test extends \advanced_testcase {
      */
     private function restore(string $folder, int $categoryid): int {
         $courseid = \restore_dbops::create_new_course('Restored', 'RESTORED' . random_string(4), $categoryid);
-        $rc = new \restore_controller($folder, $courseid, \backup::INTERACTIVE_NO, \backup::MODE_GENERAL,
-            get_admin()->id, \backup::TARGET_NEW_COURSE);
+        $rc = new \restore_controller(
+            $folder,
+            $courseid,
+            \backup::INTERACTIVE_NO,
+            \backup::MODE_GENERAL,
+            get_admin()->id,
+            \backup::TARGET_NEW_COURSE
+        );
         $this->assertTrue($rc->execute_precheck());
         $rc->execute_plan();
         $rc->destroy();
@@ -109,11 +115,16 @@ final class backup_exporter_test extends \advanced_testcase {
                    JOIN {quiz_slots} s ON s.id = qr.itemid
                    JOIN {question_bank_entries} qbe ON qbe.id = qr.questionbankentryid
                    JOIN {question_categories} qc ON qc.id = qbe.questioncategoryid
-                  WHERE qr.component = 'mod_quiz' AND s.quizid = ?", [$quiz->id]),
+                  WHERE qr.component = 'mod_quiz' AND s.quizid = ?",
+                [$quiz->id]
+            ),
             $DB->get_fieldset_sql(
                 "SELECT qsr.questionscontextid FROM {question_set_references} qsr
                    JOIN {quiz_slots} s ON s.id = qsr.itemid
-                  WHERE qsr.component = 'mod_quiz' AND s.quizid = ?", [$quiz->id]));
+                  WHERE qsr.component = 'mod_quiz' AND s.quizid = ?",
+                [$quiz->id]
+            )
+        );
         $in = count(array_filter($contexts, fn($id) => $inside((int) $id)));
         return [
             'inside' => $in,
@@ -121,7 +132,9 @@ final class backup_exporter_test extends \advanced_testcase {
             'own' => $DB->count_records_sql(
                 "SELECT COUNT(1) FROM {question_bank_entries} qbe
                    JOIN {question_categories} qc ON qc.id = qbe.questioncategoryid
-                  WHERE qc.contextid = ?", [$quizcontext->id]),
+                  WHERE qc.contextid = ?",
+                [$quizcontext->id]
+            ),
         ];
     }
 
@@ -135,7 +148,9 @@ final class backup_exporter_test extends \advanced_testcase {
         global $DB;
         return $DB->count_records_sql(
             "SELECT COUNT(1) FROM {course_modules} cm JOIN {modules} m ON m.id = cm.module AND m.name = 'qbank'
-              WHERE cm.course = ? AND cm.deletioninprogress = 0", [$courseid]);
+              WHERE cm.course = ? AND cm.deletioninprogress = 0",
+            [$courseid]
+        );
     }
 
     /**
@@ -151,7 +166,9 @@ final class backup_exporter_test extends \advanced_testcase {
             "SELECT COUNT(1) FROM {question_bank_entries} qbe
                JOIN {question_categories} qc ON qc.id = qbe.questioncategoryid
                JOIN {context} x ON x.id = qc.contextid
-              WHERE x.id = ? OR x.path LIKE ?", [$context->id, $context->path . '/%']);
+              WHERE x.id = ? OR x.path LIKE ?",
+            [$context->id, $context->path . '/%']
+        );
     }
 
     /**
@@ -211,7 +228,13 @@ final class backup_exporter_test extends \advanced_testcase {
 
         // Nothing is left in the course's backup area.
         $this->assertEmpty(get_file_storage()->get_area_files(
-            \context_course::instance($course->id)->id, 'backup', 'course', false, 'id', false));
+            \context_course::instance($course->id)->id,
+            'backup',
+            'course',
+            false,
+            'id',
+            false
+        ));
 
         // Only the chosen quiz is in it: no question bank activity.
         $dir = $CFG->tempdir . '/backup/' . $folder;
@@ -244,8 +267,10 @@ final class backup_exporter_test extends \advanced_testcase {
         $this->assertEquals(2, $DB->count_records('quiz_slots', ['quizid' => $restored->id]));
         $this->assertFalse($DB->record_exists('quiz', ['course' => $newcourseid, 'name' => 'Other quiz']));
 
-        $this->assertSame(['inside' => 2, 'outside' => 0, 'own' => 4],
-            $this->placement($newcourseid, 'Chosen quiz'));
+        $this->assertSame(
+            ['inside' => 2, 'outside' => 0, 'own' => 4],
+            $this->placement($newcourseid, 'Chosen quiz')
+        );
         $this->assertSame(4, $this->questions($newcourseid));
         $this->assertSame(0, $this->banks($newcourseid));
         $this->assertSame(2, $this->attempt($newcourseid, 'Chosen quiz'));
@@ -287,20 +312,25 @@ final class backup_exporter_test extends \advanced_testcase {
 
         // Each quiz: 3 questions and 3 in the pool, plus the cloze question's 2 parts.
         foreach (['First quiz', 'Second quiz'] as $name) {
-            $this->assertSame(['inside' => 5, 'outside' => 0, 'own' => 8],
-                $this->placement($newcourseid, $name), $name);
+            $this->assertSame(
+                ['inside' => 5, 'outside' => 0, 'own' => 8],
+                $this->placement($newcourseid, $name),
+                $name
+            );
             $this->assertSame(5, $this->attempt($newcourseid, $name), $name);
         }
         $this->assertSame(16, $this->questions($newcourseid));
 
         // Every True/False and numerical answer link, and every cloze part, stays inside its copy.
         global $DB;
-        foreach ($DB->get_records_sql("SELECT q.id, q.qtype FROM {question} q
+        foreach (
+            $DB->get_records_sql("SELECT q.id, q.qtype FROM {question} q
                 JOIN {question_versions} qv ON qv.questionid = q.id
                 JOIN {question_bank_entries} qbe ON qbe.id = qv.questionbankentryid
                 JOIN {question_categories} qc ON qc.id = qbe.questioncategoryid
                 JOIN {context} x ON x.id = qc.contextid
-               WHERE x.path LIKE ?", [\context_course::instance($newcourseid)->path . '/%']) as $question) {
+               WHERE x.path LIKE ?", [\context_course::instance($newcourseid)->path . '/%']) as $question
+        ) {
             if ($question->qtype === 'truefalse') {
                 $options = $DB->get_record('question_truefalse', ['question' => $question->id], '*', MUST_EXIST);
                 foreach ([$options->trueanswer, $options->falseanswer] as $answerid) {
@@ -353,15 +383,23 @@ final class backup_exporter_test extends \advanced_testcase {
                JOIN {question_categories} qc ON qc.id = qbe.questioncategoryid
                JOIN {context} x ON x.id = qc.contextid
               WHERE q.qtype = 'multianswer' AND (x.id = ? OR x.path LIKE ?)",
-            [\context_course::instance($newcourseid)->id, \context_course::instance($newcourseid)->path . '/%'], MUST_EXIST);
+            [\context_course::instance($newcourseid)->id, \context_course::instance($newcourseid)->path . '/%'],
+            MUST_EXIST
+        );
         // Both parts belong to the restored question.
         $sequence = explode(',', $DB->get_field('question_multianswer', 'sequence', ['question' => $restored->id]));
         $this->assertCount(2, $sequence);
         foreach ($sequence as $partid) {
             $this->assertEquals($restored->id, $DB->get_field('question', 'parent', ['id' => $partid]));
         }
-        $this->assertTrue(get_file_storage()->file_exists($restored->contextid, 'question', 'questiontext',
-            $restored->id, '/', 'picture.png'));
+        $this->assertTrue(get_file_storage()->file_exists(
+            $restored->contextid,
+            'question',
+            'questiontext',
+            $restored->id,
+            '/',
+            'picture.png'
+        ));
     }
 
     /**
@@ -378,13 +416,20 @@ final class backup_exporter_test extends \advanced_testcase {
         $DB->set_field('modules', 'visible', 1, ['name' => 'subsection']);
         $course = $this->getDataGenerator()->create_course(['numsections' => 1]);
         $subsection = $this->getDataGenerator()->create_module('subsection', ['course' => $course->id, 'section' => 1]);
-        $delegated = $DB->get_field('course_sections', 'section',
-            ['component' => 'mod_subsection', 'itemid' => $subsection->id], MUST_EXIST);
-        $quiz = $this->getDataGenerator()->create_module('quiz',
-            ['course' => $course->id, 'name' => 'Quiz in a subsection', 'section' => $delegated]);
+        $delegated = $DB->get_field(
+            'course_sections',
+            'section',
+            ['component' => 'mod_subsection', 'itemid' => $subsection->id],
+            MUST_EXIST
+        );
+        $quiz = $this->getDataGenerator()->create_module(
+            'quiz',
+            ['course' => $course->id, 'name' => 'Quiz in a subsection', 'section' => $delegated]
+        );
         $generator = $this->getDataGenerator()->get_plugin_generator('core_question');
         $category = $generator->create_question_category(
-            ['contextid' => quiz_question_set::resolve_bank_context($course)->id]);
+            ['contextid' => quiz_question_set::resolve_bank_context($course)->id]
+        );
         quiz_add_quiz_question($generator->create_question('truefalse', null, ['category' => $category->id])->id, $quiz);
 
         $newcourseid = $this->restore($this->export($course, [(int) $quiz->cmid]), (int) $course->category);
