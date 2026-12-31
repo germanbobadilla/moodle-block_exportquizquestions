@@ -2,6 +2,16 @@
 
 All notable changes to this plugin are documented here.
 
+## 1.6.4 - 2026-12-31
+
+* Changed: when an `.imscc` file from this plugin is imported on a site that has the plugin,
+  each quiz's questions are moved into that quiz's own question bank. Moodle's Common Cartridge
+  import puts them all in the course's shared bank (on 5.x a "System shared question bank" it
+  creates); that bank is removed if it is left empty. Only questions from the file are moved.
+* Tested on Moodle 5.3 by exporting two quizzes that use a System shared question bank and
+  importing the file through the Restore page: each quiz has its 50 questions in its own bank,
+  no shared bank is left, and the grades match.
+
 ## 1.6.3 - 2026-12-31
 
 * Changed: the Moodle backup (`.mbz`) made on Moodle 4.5 also puts each quiz's questions in

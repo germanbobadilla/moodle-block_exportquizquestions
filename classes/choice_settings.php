@@ -102,6 +102,7 @@ final class choice_settings {
         $numberings = array_keys(\question_bank::get_qtype('multichoice')->get_numbering_styles());
         $count = 0;
         $quizzes = [];
+        $entryids = [];
         foreach ($questions as $question) {
             $choices = preg_match(self::PATTERN, $question->questiontext, $matches) ? $matches : null;
             $marks = preg_match(self::PATTERN_MARKS, $question->questiontext, $matches) ? $matches : null;
@@ -137,6 +138,7 @@ final class choice_settings {
                     }
                 }
             }
+            $entryids[] = (int) $question->entryid;
             $text = preg_replace([self::PATTERN, self::PATTERN_MARKS], '', $question->questiontext);
             $DB->set_field('question', 'questiontext', $text, ['id' => $question->id]);
             \question_bank::notify_question_edited($question->id);
@@ -148,6 +150,8 @@ final class choice_settings {
             // Loaded again, with the new total.
             \mod_quiz\quiz_settings::create($quizid)->get_grade_calculator()->update_quiz_maximum_grade((float) $grade);
         }
+        // Each quiz's questions in its own bank, not the course's shared one.
+        own_banks::move($context, $entryids);
         return $count;
     }
 }

@@ -55,12 +55,15 @@ course from the file).
 - The marks, the maximum grade, question shuffling and, for multiple choice questions, the
   numbering of the choices, "Select one:" and choice shuffling are kept too when the file is
   restored on a Moodle site that has this plugin (1.6.1 or later).
+- On a Moodle site with this plugin (1.6.4 or later), each quiz's questions end up in that
+  quiz's own question bank. Without the plugin, Moodle puts them all in the course's shared
+  question bank.
 - **Check the quiz's settings before using it as an exam.** The password, dates, review
   options and question behaviour are not kept. Moodle's importer sets *How questions behave*
   to an adaptive mode, where students can check each answer and try again: change it to
   *Deferred feedback* if they should not.
 - Each quiz becomes its own assessment, with only the questions that quiz uses.
-- Nothing in the question bank is created or changed. This export does not use the
+- Exporting creates or changes nothing in the question bank. It does not use the
   "[shortname] | Quizzes" subcategories.
 - Images in question text and feedback are included in the file.
 - The **Random question slots** option works the same as for the other formats.
